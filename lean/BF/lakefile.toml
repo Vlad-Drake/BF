@@ -1,0 +1,10 @@
+name = "BF"
+version = "0.1.0"
+defaultTargets = ["bf"]
+
+[[lean_lib]]
+name = "BF"
+
+[[lean_exe]]
+name = "bf"
+root = "Main"
