@@ -33,7 +33,7 @@ theorem moveRight_at_zero : moveRightPtr (29999 : Fin TAPE_SIZE) = Except.error 
     decide
 
 --========================
---Semantics of language
+--Local theorems
 
 --Incrementing a cell increases its value by 1
 theorem incCell_changes_current_cell (s : State) :
@@ -184,33 +184,81 @@ theorem inputCell_preserved_output (s : State) (v : Fin 256) : (inputCell s v).o
 theorem inputCell_preserved_ptr (s : State) (v : Fin 256) : (inputCell s v).ptr = s.ptr := by
     rfl
 
---Skipping the loop: If the cell value is 0, loop_s jumps to target
-theorem loop_s_jump_when_zero (s : State) (target : Nat) (h_zero : readCell s = 0) :
-    step s (.loop_s target) = .ok (jump s target) := by
-    unfold step loopS
-    rw [show s.tape.get s.ptr = 0 by simpa [readCell] using h_zero]
+
+theorem loop_s_preserves_output
+    (s : State) (target : Nat) :
+    (loopS s target).output = s.output := by
+    unfold loopS
+    by_cases h : s.tape.get s.ptr = 0
+    · simp [h, jump]
+    · simp [h, sequential]
+
+theorem loop_s_preserves_tape
+    (s : State) (target : Nat) :
+    (loopS s target).tape = s.tape := by
+    unfold loopS
+    by_cases h : s.tape.get s.ptr = 0
+    · simp [h, jump]
+    · simp [h, sequential]
+
+theorem loop_s_preserves_ptr
+    (s : State) (target : Nat) :
+    (loopS s target).ptr = s.ptr := by
+    unfold loopS
+    by_cases h : s.tape.get s.ptr = 0
+    · simp [h, jump]
+    · simp [h, sequential]
+
+theorem loop_e_preserves_output
+    (s : State) (target : Nat) :
+    (loopE s target).output = s.output := by
+    unfold loopE
+    by_cases h : s.tape.get s.ptr != 0
+    · simp [h, jump]
+    · simp [h, sequential]
+
+theorem loop_e_preserves_tape
+    (s : State) (target : Nat) :
+    (loopE s target).tape = s.tape := by
+    unfold loopE
+    by_cases h : s.tape.get s.ptr != 0
+    · simp [h, jump]
+    · simp [h, sequential]
+
+theorem loop_e_preserves_ptr
+    (s : State) (target : Nat) :
+    (loopE s target).ptr = s.ptr := by
+    unfold loopE
+    by_cases h : s.tape.get s.ptr != 0
+    · simp [h, jump]
+    · simp [h, sequential]
+
+
+--sequential increments the program counter by 1
+theorem sequential_pc (s : State) : (sequential s).pc = s.pc + 1 := by
     rfl
 
---Entering the loop: if the cell value is != 0, loop_s goes further
-theorem loop_s_enter_when_nonzero (s : State) (target : Nat) (h_nonzero : readCell s ≠ 0) :
-    step s (.loop_s target) = .ok (sequential s) := by
-    unfold step loopS
-    have h : s.tape.get s.ptr ≠ 0 := by
-        simpa [readCell] using h_nonzero
-    simp [h]
+--jump sets the program counter to target
+theorem jump_pc (s : State) (target : Nat) : (jump s target).pc = target := by
+    rfl
 
---Return to the loop: loop_e returns to target if the cell value is non-zero
-theorem loop_e_jump_when_nonzero (s : State) (target : Nat) (h_nonzero : readCell s ≠ 0) :
-    step s (.loop_e target) = .ok (jump s target) := by
-    unfold step loopE
-    have h : s.tape.get s.ptr ≠ 0 := by
-        simpa [readCell] using h_nonzero
-    simp [h]
+theorem left_preserves_pc (s s' : State) (h : moveLeft s = .ok s') : s'.pc = s.pc := by
+    unfold moveLeft at h
+    by_cases hpos : 0 < (s.ptr : Nat)
+    · -- ok case
+        simp [moveLeftPtr, hpos] at h
+        rcases h with ⟨rfl⟩
+        rfl
+    · -- error case
+        simp [moveLeftPtr, hpos] at h
 
---Exiting the loop: loop_e continues when the cell value is zero
-theorem loop_e_exit_when_zero (s : State) (target : Nat) (h_zero : readCell s = 0) :
-    step s (.loop_e target) = .ok (sequential s) := by
-    unfold step loopE
-    have h : s.tape.get s.ptr = 0 := by
-        simpa [readCell] using h_zero
-    simp [h]
+theorem right_preserves_pc (s s' : State) (h : moveRight s = .ok s') : s'.pc = s.pc := by
+    unfold moveRight moveRightPtr at h
+    by_cases hbound : (s.ptr : Nat) + 1 < TAPE_SIZE
+    · -- ok case
+        simp only [hbound] at h
+        rcases h with ⟨rfl⟩
+        rfl
+    · -- error case
+        simp only [hbound] at h
+        contradiction
